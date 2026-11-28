@@ -28,4 +28,4 @@ root = "Test.DecodeTest"
 
 [[lean_lib]]
 name = "Examples"
-roots = ["Examples.MaxAdd"]
+roots = ["Examples.MaxAdd", "Examples.MaxAddAuto"]

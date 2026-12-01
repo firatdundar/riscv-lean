@@ -1,0 +1,29 @@
+{
+  "id": "task0001",
+  "tier": 1,
+  "description": "Leaf function f(x, y) = max(x, y) + 8*y (signed), compiled with rv64gc -O2. Baseline branches; a submission may use Zba/Zbb to go branch-free.",
+  "namespace": "Benchmark.Task0001",
+  "base": "0x10000",
+  "fuel": 6,
+  "heartbeat_budget": 1000000,
+  "baseline": "baseline.bin",
+  "arg_regs": ["a0", "a1"],
+  "public_inputs": [
+    [0, 0],
+    [1, 1],
+    [-1, -1],
+    [0, 1],
+    [1, 0],
+    [-1, 1],
+    [1, -1],
+    [5, 5],
+    [7, 3],
+    [3, 7],
+    [9223372036854775807, 9223372036854775807],
+    [-9223372036854775808, -9223372036854775808],
+    [-9223372036854775808, 9223372036854775807],
+    [9223372036854775807, -9223372036854775808],
+    [0, -9223372036854775808],
+    [9223372036854775807, 0]
+  ]
+}

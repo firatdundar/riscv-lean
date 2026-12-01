@@ -1,0 +1,18 @@
+# Example image to BUILD and RUN gem5 for the RISCV target, used by timing_gem5.py in Docker mode.
+# gem5 officially supports aarch64 Linux hosts and the simulated ISA (RISCV) is independent of the
+# host arch, so on Apple Silicon this builds/runs natively (linux/arm64) with no x86 emulation.
+#
+#   docker build --platform linux/arm64 -t gem5-rv:local - < Benchmark/gem5/Dockerfile.example
+#
+# then compile gem5 inside it (once) and export GEM5_DOCKER_IMAGE / GEM5_DIR — see Benchmark/README.md.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential git m4 scons lld zlib1g zlib1g-dev \
+        libprotobuf-dev protobuf-compiler libprotoc-dev \
+        libgoogle-perftools-dev libboost-all-dev libhdf5-dev \
+        python3-dev python3-pip python3-venv pkg-config ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /gem5

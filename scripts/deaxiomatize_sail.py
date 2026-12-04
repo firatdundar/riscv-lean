@@ -12,6 +12,18 @@ dependency) and replaces every `axiom riscv_… : T` in `LeanRV64D/RiscvExtras.l
 --stub-platform  also define the remaining 8 platform axioms (terminal I/O, LR/SC reservation,
                  random bits, experimental extensions) with trivial stubs; note that the
                  reservation stubs make every `sc` fail.
+--shared         instead of copying SoftFloat into the checkout, make `RiscvExtras.lean` import
+                 `SoftFloat.Sail` from *this* package. Use this when the checkout is built as a
+                 dependency of this repository (`.lake/packages/Lean_RV64D`): the Sail model's
+                 `riscv_…` then unfold to the very constants `RV64.User` uses (no duplicate
+                 `SoftFloat.*` declarations), which is what `RISCV.User.SailRefineFP` needs.
+                 Lake resolves the import across packages (module graph stays acyclic).
+--fix-flen       repair a precedence bug in the generated Lean: Sail's `flen = flen_bytes * 8` is
+                 emitted (44 times) as `(if ( true  : Bool) then 8 else 4 * 8)`, i.e. 8, so every
+                 F register is a `BitVec 8` and `rF_D`/`wF_D` truncate values to their low byte
+                 (`rF_D` = `setWidth 64 (rF_bits i)`). Rewritten to
+                 `((if ( true  : Bool) then 8 else 4) * 8)` = 64. Without it the F/D extension of
+                 the Lean Sail model is unusable (see `RISCV/User/SailRefineFP.lean`).
 --computable     also remove the generated `noncomputable` markers. As of sail-riscv-lean
                  11d8fa21 with Lean 4.32.2, all modules then compile except `InstsEnd` (and what
                  depends on it): the `instruction` type has 353 constructors with fields, more
@@ -50,16 +62,22 @@ def main():
     ap.add_argument("checkout")
     ap.add_argument("--stub-platform", action="store_true")
     ap.add_argument("--computable", action="store_true")
+    ap.add_argument("--shared", action="store_true")
+    ap.add_argument("--fix-flen", action="store_true")
     args = ap.parse_args()
     pkg = os.path.join(args.checkout, "LeanRV64D")
-    shutil.copyfile(os.path.join(ROOT, "SoftFloat/Core.lean"), os.path.join(pkg, "SoftFloatCore.lean"))
-    sail = open(os.path.join(ROOT, "SoftFloat/Sail.lean")).read()
-    open(os.path.join(pkg, "SoftFloatSail.lean"), "w").write(
-        sail.replace("import SoftFloat.Core", "import LeanRV64D.SoftFloatCore"))
+    if args.shared:
+        sf_import = "import SoftFloat.Sail"
+    else:
+        sf_import = "import LeanRV64D.SoftFloatSail"
+        shutil.copyfile(os.path.join(ROOT, "SoftFloat/Core.lean"), os.path.join(pkg, "SoftFloatCore.lean"))
+        sail = open(os.path.join(ROOT, "SoftFloat/Sail.lean")).read()
+        open(os.path.join(pkg, "SoftFloatSail.lean"), "w").write(
+            sail.replace("import SoftFloat.Core", "import LeanRV64D.SoftFloatCore"))
 
     p = os.path.join(pkg, "RiscvExtras.lean")
     s = open(p).read()
-    s = s.replace("import LeanRV64D.Defs", "import LeanRV64D.Defs\nimport LeanRV64D.SoftFloatSail", 1)
+    s = s.replace("import LeanRV64D.Defs", "import LeanRV64D.Defs\n" + sf_import, 1)
     s, n = re.subn(r"^axiom (riscv_\w+) : (.*)$",
                    lambda m: f"def {m.group(1)} : {m.group(2)} := SoftFloat.Sail.{m.group(1)}", s,
                    flags=re.M)
@@ -72,6 +90,17 @@ def main():
     open(p, "w").write(s)
     left = re.findall(r"^axiom (\S+)", s, flags=re.M)
     print(f"axioms left in RiscvExtras.lean: {left}")
+
+    if args.fix_flen:
+        bad = "(if ( true  : Bool) then 8 else 4 * 8)"
+        good = "((if ( true  : Bool) then 8 else 4) * 8)"
+        n = 0
+        for f in glob.glob(os.path.join(pkg, "**/*.lean"), recursive=True):
+            t = open(f).read()
+            if bad in t:
+                n += t.count(bad)
+                open(f, "w").write(t.replace(bad, good))
+        print(f"flen occurrences fixed: {n}")
 
     if args.computable:
         n = 0
